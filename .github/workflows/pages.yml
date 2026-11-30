@@ -1,0 +1,44 @@
+name: pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main]
+    paths:
+      - "github-demo/**"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: github-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+        env:
+          VITE_VALUEJS_API_ORIGIN: ${{ vars.VALUEJS_API_ORIGIN }}
+          VITE_VALUEJS_CONTACT_EMAIL: ${{ vars.VALUEJS_CONTACT_EMAIL }}
+          VITE_VALUEJS_CONTACT_URL: ${{ vars.VALUEJS_CONTACT_URL }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: github-demo/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
