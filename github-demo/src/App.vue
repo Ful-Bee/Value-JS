@@ -31,6 +31,13 @@ const coreStatus = ref(null);
 const packing = ref(false);
 const packError = ref("");
 const packProgress = ref(0);
+const progressLabel = computed(() => {
+  const value = packProgress.value;
+  if (value < 25) return t.value.progressRead;
+  if (value < 55) return t.value.progressAnalyze;
+  if (value < 80) return t.value.progressBuild;
+  return t.value.progressWrite;
+});
 const result = ref(null);
 const selfCheckLoading = ref(false);
 const selfCheckError = ref("");
@@ -106,15 +113,13 @@ async function loadSample() {
 }
 
 function startProgress() {
-  packProgress.value = 8;
+  packProgress.value = 6;
   clearInterval(progressTimer);
   progressTimer = setInterval(() => {
-    if (packProgress.value >= 90 || !packing.value) return;
-    packProgress.value += Math.max(
-      1,
-      Math.round((92 - packProgress.value) * 0.08),
-    );
-  }, 280);
+    if (packProgress.value >= 96 || !packing.value) return;
+    const remaining = 97 - packProgress.value;
+    packProgress.value += Math.max(1, Math.round(remaining * 0.06));
+  }, 400);
 }
 
 const SOURCE_MAX_BYTES = 2 * 1024 * 1024;
@@ -212,10 +217,6 @@ function again() {
 }
 
 function openIntent(id) {
-  if (intent.value === id && !intentSent.value) {
-    intent.value = "";
-    return;
-  }
   intent.value = id;
   intentSent.value = "";
   intentHint.value = "";
@@ -256,7 +257,7 @@ onUnmounted(() => clearInterval(progressTimer));
 </script>
 
 <template>
-  <div class="flow" :class="{ wide: step === 'done' }">
+  <div class="flow wide">
     <header class="card hero">
       <div>
         <h1>{{ t.title }}</h1>
@@ -293,271 +294,287 @@ onUnmounted(() => clearInterval(progressTimer));
     </header>
 
     <div class="content">
-      <section class="card preview">
-        <h2>{{ t.previewTitle }}</h2>
-        <div class="notice">
-          <strong>{{ t.securityTitle }}</strong>
-          <p>{{ t.securityBody }}</p>
-          <strong>{{ t.compatTitle }}</strong>
-          <p>{{ t.compatBody }}</p>
-          <strong>{{ t.protocolTitle }}</strong>
-          <p>{{ t.protocolBody }}</p>
-        </div>
-        <div class="roadmap">
-          <p class="future-label">{{ t.futureTitle }}</p>
-          <ul class="future">
-            <li>{{ t.futureLocal }}</li>
-            <li>{{ t.futurePrivate }}</li>
-            <li>{{ t.futureTime }}</li>
-          </ul>
-        </div>
-      </section>
-
-      <ol class="stepper">
-        <li
-          v-for="(s, i) in STEPS"
-          :key="s.id"
-          :class="{ active: s.id === step, done: i < stepIndex }"
-        >
-          <button
-            type="button"
-            :disabled="i > stepIndex"
-            @click="setStep(s.id)"
-          >
-            <span class="idx">{{ i + 1 }}</span>
-            <span>
-              <strong>{{ s.label }}</strong>
-              <small>{{ s.desc }}</small>
-            </span>
-          </button>
-        </li>
-      </ol>
-
       <div class="workspace">
-        <main class="card stage">
-          <section v-if="step === 'source'" class="panel">
-            <h2>{{ t.chooseTitle }}</h2>
-            <p class="muted">{{ t.chooseLead }}</p>
-            <div
-              class="drop"
-              :class="{ over: dragOver, filled: !!sourceName }"
-              @dragenter.prevent="dragOver = true"
-              @dragover.prevent="dragOver = true"
-              @dragleave.prevent="dragOver = false"
-              @drop.prevent="
-                dragOver = false;
-                readFile($event.dataTransfer?.files?.[0]);
-              "
+        <div class="main-col">
+          <ol class="stepper">
+            <li
+              v-for="(s, i) in STEPS"
+              :key="s.id"
+              :class="{ active: s.id === step, done: i < stepIndex }"
             >
-              <strong>{{ sourceName || t.dropEmpty }}</strong>
-              <span class="muted">{{
-                sourceName ? formatBytes(sourceBytes) : t.dropHint
-              }}</span>
-            </div>
-            <div class="actions">
+              <button
+                type="button"
+                :disabled="i > stepIndex"
+                @click="setStep(s.id)"
+              >
+                <span class="idx">{{ i + 1 }}</span>
+                <span>
+                  <strong>{{ s.label }}</strong>
+                  <small>{{ s.desc }}</small>
+                </span>
+              </button>
+            </li>
+          </ol>
+
+          <main class="card stage">
+            <section v-if="step === 'source'" class="panel">
+              <h2>{{ t.chooseTitle }}</h2>
+              <p class="muted">{{ t.chooseLead }}</p>
+              <div
+                class="drop"
+                :class="{ over: dragOver, filled: !!sourceName }"
+                @dragenter.prevent="dragOver = true"
+                @dragover.prevent="dragOver = true"
+                @dragleave.prevent="dragOver = false"
+                @drop.prevent="
+                  dragOver = false;
+                  readFile($event.dataTransfer?.files?.[0]);
+                "
+              >
+                <strong>{{ sourceName || t.dropEmpty }}</strong>
+                <span class="muted">{{
+                  sourceName ? formatBytes(sourceBytes) : t.dropHint
+                }}</span>
+              </div>
+              <div class="actions">
+                <button
+                  class="btn primary"
+                  type="button"
+                  @click="fileInput?.click()"
+                >
+                  {{ t.pick }}
+                </button>
+                <button class="btn" type="button" @click="loadSample">
+                  {{ t.sample }}
+                </button>
+                <input
+                  ref="fileInput"
+                  class="hidden"
+                  type="file"
+                  accept=".js,.mjs,.cjs,text/javascript"
+                  @change="onPick"
+                />
+              </div>
+              <pre v-if="sourceContent" class="source-preview"
+                >{{ sourceContent.slice(0, 900)
+                }}{{ sourceContent.length > 900 ? "\n…" : "" }}</pre
+              >
+            </section>
+
+            <section v-else-if="step === 'pack'" class="panel">
+              <h2>{{ t.packing }}</h2>
+              <p class="muted">{{ sourceName }} · {{ t.packingLead }}</p>
+              <div class="progress-head">
+                <span>{{ progressLabel }}</span>
+                <strong>{{ packProgress }}%</strong>
+              </div>
+              <div class="bar">
+                <span :style="{ width: packProgress + '%' }" />
+              </div>
+              <p v-if="packError" class="banner">{{ packError }}</p>
+              <button
+                v-if="packError"
+                class="btn primary"
+                type="button"
+                @click="runPack"
+              >
+                {{ t.retry }}
+              </button>
+            </section>
+
+            <section v-else class="panel">
+              <h2>{{ t.doneTitle }}</h2>
+              <div v-if="result" class="summary">
+                <div>
+                  <span>{{ t.artifact }}</span
+                  ><strong>{{ result.downloadName }}</strong>
+                </div>
+                <div>
+                  <span>{{ t.size }}</span
+                  ><span>{{ formatBytes(result.outputBytes) }}</span>
+                </div>
+              </div>
+              <div class="actions">
+                <button class="btn primary" type="button" @click="download">
+                  {{ t.download }}
+                </button>
+                <button
+                  class="btn"
+                  type="button"
+                  :disabled="selfCheckLoading"
+                  @click="runSelfCheck"
+                >
+                  {{ selfCheckLoading ? t.selfChecking : t.selfCheck }}
+                </button>
+                <button class="btn" type="button" @click="again">
+                  {{ t.again }}
+                </button>
+              </div>
+              <p v-if="selfCheckError" class="banner">{{ selfCheckError }}</p>
+              <div
+                v-if="selfCheckReport"
+                class="report"
+                :class="{ ok: selfCheckReport.ok }"
+              >
+                <strong>{{
+                  selfCheckReport.ok ? t.selfPass : t.selfFail
+                }}</strong>
+                <details>
+                  <summary>{{ t.details }}</summary>
+                  <p class="muted">{{ t.detailsNote }}</p>
+                  <ul>
+                    <li v-for="c in selfCheckReport.checks || []" :key="c.id">
+                      {{ c.ok ? "✓" : "✗" }} {{ c.message }}
+                    </li>
+                  </ul>
+                </details>
+              </div>
+            </section>
+            <div v-if="step === 'source'" class="stage-footer">
               <button
                 class="btn primary"
                 type="button"
-                @click="fileInput?.click()"
+                :disabled="!sourceContent || !origin"
+                @click="beginPack"
               >
-                {{ t.pick }}
+                {{ t.start }}
               </button>
-              <button class="btn" type="button" @click="loadSample">
-                {{ t.sample }}
-              </button>
-              <input
-                ref="fileInput"
-                class="hidden"
-                type="file"
-                accept=".js,.mjs,.cjs,text/javascript"
-                @change="onPick"
-              />
             </div>
-            <pre v-if="sourceContent" class="source-preview"
-              >{{ sourceContent.slice(0, 900)
-              }}{{ sourceContent.length > 900 ? "\n…" : "" }}</pre
-            >
+          </main>
+        </div>
+
+        <aside class="side">
+          <section v-if="step !== 'done'" class="card preview">
+            <h2>{{ t.previewTitle }}</h2>
+            <div class="notice">
+              <strong>{{ t.securityTitle }}</strong>
+              <p>{{ t.securityBody }}</p>
+              <strong>{{ t.compatTitle }}</strong>
+              <p>{{ t.compatBody }}</p>
+              <strong>{{ t.protocolTitle }}</strong>
+              <p>{{ t.protocolBody }}</p>
+            </div>
+            <div class="roadmap">
+              <p class="future-label">{{ t.futureTitle }}</p>
+              <ul class="future">
+                <li>{{ t.futureLocal }}</li>
+                <li>{{ t.futurePrivate }}</li>
+                <li>{{ t.futureTime }}</li>
+              </ul>
+            </div>
           </section>
 
-          <section v-else-if="step === 'pack'" class="panel">
-            <h2>{{ t.packing }}</h2>
-            <p class="muted">{{ sourceName }} · {{ t.packingLead }}</p>
-            <div class="bar">
-              <span :style="{ width: packProgress + '%' }" />
-            </div>
-            <p v-if="packError" class="banner">{{ packError }}</p>
-            <button
-              v-if="packError"
-              class="btn primary"
-              type="button"
-              @click="runPack"
+          <section v-else class="card next">
+            <h2>{{ t.nextTitle }}</h2>
+            <p class="muted">{{ t.nextLead }}</p>
+            <div
+              class="intent-list"
+              role="radiogroup"
+              :aria-label="t.nextTitle"
             >
-              {{ t.retry }}
-            </button>
-          </section>
-
-          <section v-else class="panel">
-            <h2>{{ t.doneTitle }}</h2>
-            <div v-if="result" class="summary">
-              <div>
-                <span>{{ t.artifact }}</span
-                ><strong>{{ result.downloadName }}</strong>
-              </div>
-              <div>
-                <span>{{ t.size }}</span
-                ><span>{{ formatBytes(result.outputBytes) }}</span>
-              </div>
-            </div>
-            <div class="actions">
-              <button class="btn primary" type="button" @click="download">
-                {{ t.download }}
+              <button
+                type="button"
+                :class="{ on: intent === 'useful' }"
+                role="radio"
+                :aria-checked="intent === 'useful'"
+                @click="openIntent('useful')"
+              >
+                <strong>{{ t.usefulTitle }}</strong>
+                <small>{{ t.usefulDesc }}</small>
               </button>
               <button
-                class="btn"
                 type="button"
-                :disabled="selfCheckLoading"
-                @click="runSelfCheck"
+                :class="{ on: intent === 'feedback' }"
+                role="radio"
+                :aria-checked="intent === 'feedback'"
+                @click="openIntent('feedback')"
               >
-                {{ selfCheckLoading ? t.selfChecking : t.selfCheck }}
+                <strong>{{ t.feedbackTitle }}</strong>
+                <small>{{ t.feedbackDesc }}</small>
               </button>
-              <button class="btn" type="button" @click="again">
-                {{ t.again }}
+              <button
+                type="button"
+                :class="{ on: intent === 'partner' }"
+                role="radio"
+                :aria-checked="intent === 'partner'"
+                @click="openIntent('partner')"
+              >
+                <strong>{{ t.partnerTitle }}</strong>
+                <small>{{ t.partnerDesc }}</small>
               </button>
             </div>
-            <p v-if="selfCheckError" class="banner">{{ selfCheckError }}</p>
-            <div
-              v-if="selfCheckReport"
-              class="report"
-              :class="{ ok: selfCheckReport.ok }"
+
+            <form
+              v-if="intent && intentSent !== intent"
+              class="intent-form"
+              @submit.prevent="submitIntent"
             >
-              <strong>{{
-                selfCheckReport.ok ? t.selfPass : t.selfFail
-              }}</strong>
-              <details>
-                <summary>{{ t.details }}</summary>
-                <p class="muted">{{ t.detailsNote }}</p>
-                <ul>
-                  <li v-for="c in selfCheckReport.checks || []" :key="c.id">
-                    {{ c.ok ? "✓" : "✗" }} {{ c.message }}
-                  </li>
-                </ul>
+              <div v-if="intent === 'partner'" class="kinds">
+                <label
+                  ><input v-model="partnerKind" type="radio" value="consult" />
+                  {{ t.intentConsult }}</label
+                >
+                <label
+                  ><input v-model="partnerKind" type="radio" value="partner" />
+                  {{ t.intentPartner }}</label
+                >
+                <label
+                  ><input v-model="partnerKind" type="radio" value="invest" />
+                  {{ t.intentInvest }}</label
+                >
+              </div>
+              <label v-if="intent === 'partner'" class="field">
+                <span>{{ t.name }}</span>
+                <input v-model="person" required type="text" />
+              </label>
+              <label v-if="intent === 'partner'" class="field">
+                <span>{{ t.org }}</span>
+                <input v-model="org" type="text" />
+              </label>
+              <label v-if="intent !== 'useful'" class="field">
+                <span>{{ t.contact }}</span>
+                <input
+                  v-model="contact"
+                  :required="intent === 'partner'"
+                  type="text"
+                />
+              </label>
+              <label class="field">
+                <span>{{ intent === "feedback" ? t.problem : t.note }}</span>
+                <textarea
+                  v-model="note"
+                  :required="intent === 'feedback'"
+                  rows="4"
+                />
+              </label>
+              <button class="btn primary" type="submit">{{ t.send }}</button>
+              <p v-if="intentHint" class="banner">{{ intentHint }}</p>
+            </form>
+
+            <p v-if="intentSent === intent && intent" class="sent">
+              {{
+                intent === "feedback"
+                  ? t.sentFeedback
+                  : intent === "useful"
+                    ? t.sentUseful
+                    : t.sentPartner
+              }}
+            </p>
+
+            <div class="contact-card">
+              <strong>{{ t.contactTitle }}</strong>
+              <a :href="`mailto:${publicEmail}`">{{ publicEmail }}</a>
+              <span class="muted">{{ t.contactEmailHint }}</span>
+              <details class="wechat">
+                <summary>{{ t.contactWechat }}</summary>
+                <img :src="wechatQrUrl" :alt="t.scanWechat" />
+                <small>{{ t.scanWechat }}</small>
               </details>
             </div>
           </section>
-        </main>
-
-        <aside v-if="step === 'done'" class="card next">
-          <h2>{{ t.nextTitle }}</h2>
-          <p class="muted">{{ t.nextLead }}</p>
-          <div class="intent-list">
-            <button
-              type="button"
-              class="feature"
-              :class="{ on: intent === 'useful' }"
-              @click="openIntent('useful')"
-            >
-              <strong>{{ t.usefulTitle }}</strong>
-              <small>{{ t.usefulDesc }}</small>
-            </button>
-            <button
-              type="button"
-              :class="{ on: intent === 'feedback' }"
-              @click="openIntent('feedback')"
-            >
-              <strong>{{ t.feedbackTitle }}</strong>
-              <small>{{ t.feedbackDesc }}</small>
-            </button>
-            <button
-              type="button"
-              :class="{ on: intent === 'partner' }"
-              @click="openIntent('partner')"
-            >
-              <strong>{{ t.partnerTitle }}</strong>
-              <small>{{ t.partnerDesc }}</small>
-            </button>
-          </div>
-
-          <form
-            v-if="intent && intentSent !== intent"
-            class="intent-form"
-            @submit.prevent="submitIntent"
-          >
-            <div v-if="intent === 'partner'" class="kinds">
-              <label
-                ><input v-model="partnerKind" type="radio" value="consult" />
-                {{ t.intentConsult }}</label
-              >
-              <label
-                ><input v-model="partnerKind" type="radio" value="partner" />
-                {{ t.intentPartner }}</label
-              >
-              <label
-                ><input v-model="partnerKind" type="radio" value="invest" />
-                {{ t.intentInvest }}</label
-              >
-            </div>
-            <label v-if="intent === 'partner'" class="field">
-              <span>{{ t.name }}</span>
-              <input v-model="person" required type="text" />
-            </label>
-            <label v-if="intent === 'partner'" class="field">
-              <span>{{ t.org }}</span>
-              <input v-model="org" type="text" />
-            </label>
-            <label v-if="intent !== 'useful'" class="field">
-              <span>{{ t.contact }}</span>
-              <input
-                v-model="contact"
-                :required="intent === 'partner'"
-                type="text"
-              />
-            </label>
-            <label class="field">
-              <span>{{ intent === "feedback" ? t.problem : t.note }}</span>
-              <textarea
-                v-model="note"
-                :required="intent === 'feedback'"
-                rows="4"
-              />
-            </label>
-            <button class="btn primary" type="submit">{{ t.send }}</button>
-            <p v-if="intentHint" class="banner">{{ intentHint }}</p>
-          </form>
-
-          <p v-if="intentSent === intent && intent" class="sent">
-            {{
-              intent === "feedback"
-                ? t.sentFeedback
-                : intent === "useful"
-                  ? t.sentUseful
-                  : t.sentPartner
-            }}
-          </p>
-
-          <div class="contact-card">
-            <strong>{{ t.contactTitle }}</strong>
-            <a :href="`mailto:${publicEmail}`">{{ publicEmail }}</a>
-            <span class="muted">{{ t.contactEmailHint }}</span>
-            <details class="wechat">
-              <summary>{{ t.contactWechat }}</summary>
-              <img :src="wechatQrUrl" :alt="t.scanWechat" />
-              <small>{{ t.scanWechat }}</small>
-            </details>
-          </div>
         </aside>
       </div>
     </div>
-
-    <footer v-if="step === 'source'" class="footer action-footer">
-      <button
-        class="btn primary"
-        type="button"
-        :disabled="!sourceContent || !origin"
-        @click="beginPack"
-      >
-        {{ t.start }}
-      </button>
-    </footer>
 
     <footer class="site-footer">
       <span>{{ t.footerCompany }}</span>
@@ -718,7 +735,7 @@ h2 {
 }
 .future {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px;
   width: 100%;
   margin: 0;
@@ -783,12 +800,22 @@ h2 {
 }
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
   align-items: start;
 }
-.flow:not(.wide) .workspace {
-  grid-template-columns: 1fr;
+.main-col,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.side {
+  position: sticky;
+  top: 0;
+  max-height: 100%;
+  overflow-y: auto;
 }
 .stage,
 .next {
@@ -796,6 +823,15 @@ h2 {
 }
 .stage {
   min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+.stage-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--fv-line);
+  display: flex;
+  justify-content: flex-end;
 }
 .next {
   display: flex;
@@ -864,6 +900,16 @@ h2 {
   background: #f6f7f9;
   font-size: 12px;
 }
+.progress-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+}
+.progress-head strong {
+  font-variant-numeric: tabular-nums;
+}
 .bar {
   height: 8px;
   border-radius: 999px;
@@ -921,22 +967,6 @@ h2 {
 .intent-list button.on {
   border-color: var(--fv-accent);
   background: rgba(0, 113, 227, 0.05);
-}
-.intent-list button.feature {
-  border-color: rgba(0, 113, 227, 0.45);
-  background: linear-gradient(
-    180deg,
-    rgba(0, 113, 227, 0.14),
-    rgba(0, 113, 227, 0.04)
-  );
-  box-shadow: 0 8px 20px rgba(0, 113, 227, 0.12);
-}
-.intent-list button.feature strong {
-  color: var(--fv-accent);
-  font-size: 16px;
-}
-.intent-list button.feature.on {
-  background: rgba(0, 113, 227, 0.16);
 }
 .intent-form,
 .field {
@@ -1000,12 +1030,17 @@ h2 {
   color: var(--fv-muted);
 }
 @media (max-width: 860px) {
+  .stepper {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
   .workspace {
     grid-template-columns: 1fr;
   }
-  .stepper,
-  .future {
-    grid-template-columns: 1fr;
+  .side {
+    position: static;
+    max-height: none;
   }
 }
 @media (max-width: 600px) {
