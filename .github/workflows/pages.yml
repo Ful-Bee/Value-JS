@@ -34,7 +34,7 @@ jobs:
       - run: npm install
       - run: npm run build
         env:
-          VITE_VALUEJS_API_ORIGIN: ${{ vars.VALUEJS_API_ORIGIN }}
+          VITE_VALUEJS_API_ORIGIN: ${{ vars.VALUEJS_API_ORIGIN || 'https://valuejso-server-fvpifcaoaa.cn-hongkong.fcapp.run' }}
           VITE_VALUEJS_CONTACT_EMAIL: ${{ vars.VALUEJS_CONTACT_EMAIL }}
           VITE_VALUEJS_CONTACT_URL: ${{ vars.VALUEJS_CONTACT_URL }}
       - uses: actions/upload-pages-artifact@v3
