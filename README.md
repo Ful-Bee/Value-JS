@@ -1,56 +1,26 @@
-# ValueJS GitHub Demo
+# ValueJS
 
-ValueJS JavaScript source protection demo by 复比闪烁科技.
+专注 JavaScript 代码保护，让你的每一行源码都只为你创造价值。
 
-公开页面位于 [`github-demo/`](github-demo/)，保护请求发送到单独部署的
-ValueJsServer 后端。
+## 在线体验
 
-本公开仓库不包含 ValueJsServer、ValueJsCore、数据库连接串或服务端密钥。
+[打开 ValueJS 在线 Demo](https://ful-bee.github.io/Value-JS/)
 
-## 开发
+## 功能说明
 
-先装依赖（前端 + 后端各一次）：
+- **JavaScript 源码保护**：保护计算逻辑，并尽力保护源码中的字符串内容。
+- **直接替换运行**：生成受保护文件后，无需额外改造即可替换原代码运行。
+- **多环境兼容**：支持浏览器和 Node.js，浏览器产物使用标准 WebAssembly。
+- **结果自检**：生成后可运行自检，确认产物能够正常加载和执行。
+- **文件下载**：保护完成后直接下载生成的 JavaScript 文件。
+- **持续演进**：后续将支持源码不离开本地的客户端、定向加密和限时运行。
 
-```bash
-cd ../Ful-ValueJsServer && npm install
-cd ../Ful-ValueJs && npm install
-```
+## 安全声明
 
-启动（同时拉起 Express :3100 与 Vite :5188）：
+在线 Demo 中选择的文件会发送到保护服务，仅用于生成本次结果。请不要上传密钥、口令、客户数据，或尚不能离开你电脑的正式源码。
 
-```bash
-npm run dev
-```
+ValueJS 已实现对源码的保护，用于对抗 AI 破解和专业逆向，提高自动化破解、源码抄袭和人工逆向分析的成本。不承诺受保护代码在任何环境下都绝对无法被逆向。请在使用前自行验证保护效果。
 
-打开 http://127.0.0.1:5188/#/flow
+## 兼容环境
 
-GitHub Pages 用的精简 demo 在 [`github-demo`](github-demo/README.md)：只有一条打包路径，请求发到阿里云上的 ValueJsServer。
-
-仅前端（需已有打包服务）：
-
-```bash
-npm run dev:web
-```
-
-## 流程
-
-1. **源码** — 拖入 / 选择 JS，或加载示例
-2. **保护** — 性能 / 平衡 / 保护优先；字符串阈值、循环 IR、输出 CJS/UMD
-3. **运行策略** — 公开 / 强制时效 / 私有化（公钥）；导出文件名
-4. **打包** — 进度与日志
-5. **完成** — 下载产物；进入本步自动跑自检（也可手动重跑）。通过 = 产物可加载、主导出可运行（构造器可 `new`），且引擎指纹与内嵌 WASM 属于当前核心。不依赖全局 `_VJS_` / boot 日志，也不绑定具体业务 API。
-
-## 保护目标
-
-ValueJS 已实现对 JavaScript 源码的保护，用于对抗 AI 破解和专业逆向。它保护计算逻辑，并尽力避免源码中的字符串被直接读出，从而提高自动化破解、源码抄袭和人工逆向分析的成本。
-
-请自行验证保护效果。这里不承诺受保护代码在任何环境下都绝对无法被逆向。
-
-## API
-
-- `POST /api/valuejs/selfcheck` — 传入 `outputContent`、`outputFormat`、`umdGlobalName`；Core `runPackedBundleSmoke`：加载 + 主导出 + 可构造（可选 `behaviorProbes` 由调用方注入）
-
-由 `Ful-ValueJsServer` 提供，Vite 代理 `/api/valuejs` → `http://127.0.0.1:3100`：
-
-- `GET /api/valuejs/status`
-- `POST /api/valuejs/pack`
+现代主流浏览器（2017 年后）均可运行。Node 请使用 18 及以上。
