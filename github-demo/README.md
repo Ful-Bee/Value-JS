@@ -1,33 +1,26 @@
-# 复比闪烁科技 · ValueJS GitHub Demo
+# ValueJS
 
-复比闪烁科技的 ValueJS 公开演示。静态页面，可放到 GitHub Pages。打包、状态、自检都请求阿里云上的 ValueJsServer，页面里只有一条打包路径：标准保护、公开运行。没有时效，也没有体积选项。
+专注 JavaScript 代码保护，让你的每一行源码都只为你创造价值。
 
-## 本地
+## 在线体验
 
-先启动后端（默认 `http://127.0.0.1:3100`）：
+[打开 ValueJS 在线 Demo](https://ful-bee.github.io/Value-JS/)
 
-```bash
-cd ../Ful-ValueJsServer && npm start
-```
+## 功能说明
 
-再开这个 demo：
+- **JavaScript 源码保护**：保护计算逻辑，并尽力保护源码中的字符串内容。
+- **直接替换运行**：生成受保护文件后，无需额外改造即可替换原代码运行。
+- **多环境兼容**：支持浏览器和 Node.js，浏览器产物使用标准 WebAssembly。
+- **结果自检**：生成后可运行自检，确认产物能够正常加载和执行。
+- **文件下载**：保护完成后直接下载生成的 JavaScript 文件。
+- **持续演进**：后续将支持源码不离开本地的客户端、定向加密和限时运行。
 
-```bash
-cd github-demo
-npm install
-npm run dev
-```
+## 安全声明
 
-打开 http://127.0.0.1:5190 。`.env.development` 已指向本机后端。
+在线 Demo 中选择的文件会发送到保护服务，仅用于生成本次结果。请不要上传密钥、口令、客户数据，或尚不能离开你电脑的正式源码。
 
-## GitHub Pages
+ValueJS 的目标是提高自动化和人工逆向分析的成本，不承诺任何代码在用户完全控制的运行环境中绝对不可逆向。请在使用前自行验证保护效果。
 
-仓库 Settings → Secrets and variables → Actions → Variables：
+## 兼容环境
 
-- `VALUEJS_API_ORIGIN`：阿里云上 ValueJsServer 的公网根地址，例如 `https://valuejs.example.com`，不要末尾斜杠。
-- `VALUEJS_CONTACT_EMAIL`：完成后反馈、认可、咨询/合作/投资要送到的邮箱，默认是 `634688344@qq.com`。
-- `VALUEJS_CONTACT_URL`：也可以改成一个表单或 issue 地址。邮箱和网址至少填一个，否则访客的留言只会复制到剪贴板。
-
-页面会展示复比闪烁科技的公开邮箱，并在“微信联系”中展示确认过的微信二维码。请在发布前确认二维码仍然是希望公开的联系方式。
-
-推送到 `master` 或 `main` 后，工作流会构建 `github-demo` 并发布 Pages。后端需允许该 Pages 域名跨域；ValueJsServer 已默认放开 CORS。
+现代主流浏览器（2017 年后）均可运行。Node 请使用 18 及以上。
