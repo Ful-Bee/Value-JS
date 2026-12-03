@@ -28,6 +28,8 @@ const sourceContent = ref("");
 const dragOver = ref(false);
 const fileInput = ref(null);
 const coreStatus = ref(null);
+const statusProbeFailed = ref(false);
+const packServiceDown = ref(false);
 const packing = ref(false);
 const packError = ref("");
 const packProgress = ref(0);
@@ -132,6 +134,7 @@ async function runPack() {
     return;
   }
   packing.value = true;
+  packServiceDown.value = false;
   packError.value = "";
   result.value = null;
   selfCheckReport.value = null;
@@ -148,12 +151,17 @@ async function runPack() {
     packProgress.value = 100;
     step.value = "done";
   } catch (e) {
-    packError.value =
-      e?.code === "daily_limit"
-        ? t.value.dailyLimit
-        : e?.code === "source_too_large"
-          ? t.value.sourceTooLarge
-          : e?.message || String(e);
+    if (e?.serviceDown) {
+      packServiceDown.value = true;
+      packError.value = t.value.serviceUnavailable;
+    } else {
+      packError.value =
+        e?.code === "daily_limit"
+          ? t.value.dailyLimit
+          : e?.code === "source_too_large"
+            ? t.value.sourceTooLarge
+            : e?.message || String(e);
+    }
     packProgress.value = 0;
   } finally {
     packing.value = false;
@@ -248,8 +256,11 @@ onMounted(async () => {
   }
   try {
     coreStatus.value = await fetchCoreStatus();
+    statusProbeFailed.value = false;
   } catch {
-    coreStatus.value = { ok: false };
+    // 探活失败不阻塞：visit/pack 仍会直连 FC，避免网关偶发误报「服务不可用」
+    coreStatus.value = { ok: true, probeFailed: true };
+    statusProbeFailed.value = true;
   }
 });
 
@@ -282,13 +293,15 @@ onUnmounted(() => clearInterval(progressTimer));
             EN
           </button>
         </div>
-        <div class="pill" :class="{ bad: coreStatus && !coreStatus.hasWasm }">
+        <div
+          class="pill"
+          :class="{ bad: packServiceDown, warn: statusProbeFailed && !packServiceDown }"
+        >
           <template v-if="!origin">{{ t.unconfigured }}</template>
+          <template v-else-if="packServiceDown">{{ t.serviceUnavailable }}</template>
           <template v-else-if="!coreStatus">{{ t.connecting }}</template>
-          <template v-else-if="coreStatus.hasCore && coreStatus.hasWasm">{{
-            t.ready
-          }}</template>
-          <template v-else>{{ t.unavailable }}</template>
+          <template v-else-if="statusProbeFailed">{{ t.serviceUnstable }}</template>
+          <template v-else>{{ t.ready }}</template>
         </div>
       </div>
     </header>
@@ -675,6 +688,10 @@ h2 {
 .pill.bad {
   background: rgba(201, 52, 0, 0.12);
   color: var(--fv-danger);
+}
+.pill.warn {
+  background: rgba(180, 130, 0, 0.14);
+  color: #9a6b00;
 }
 .preview {
   padding: 14px 16px;

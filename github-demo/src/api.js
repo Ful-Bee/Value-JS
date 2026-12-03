@@ -11,6 +11,42 @@ function apiUrl(path) {
   return `${origin}${path}`;
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** 阿里云 FC / API 网关偶发 JSON（如 ExternalRedirectForbidden），与 ValueJsServer 业务 JSON 区分 */
+function isFcGatewayPayload(data) {
+  return Boolean(
+    data &&
+      typeof data === "object" &&
+      typeof data.Code === "string" &&
+      typeof data.RequestId === "string" &&
+      data.success === undefined &&
+      data.ok === undefined,
+  );
+}
+
+function gatewayErrorMessage(data, status) {
+  const code = String(data.Code || "gateway_error");
+  const msg = String(data.Message || "").trim();
+  if (code === "ExternalRedirectForbidden") {
+    return "保护服务网关拒绝外部重定向（多为瞬时故障，请稍后重试）";
+  }
+  return msg ? `${code}: ${msg}` : `保护服务网关错误 (${status || code})`;
+}
+
+function isTransientGatewayError(data) {
+  if (!isFcGatewayPayload(data)) return false;
+  const code = String(data.Code || "");
+  return (
+    code === "ExternalRedirectForbidden" ||
+    code === "InternalError" ||
+    code === "ServiceUnavailable" ||
+    code === "Throttling.User"
+  );
+}
+
 export function recordDemoVisit() {
   const origin = apiOrigin();
   if (!origin || typeof fetch !== "function") return;
@@ -19,7 +55,7 @@ export function recordDemoVisit() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ demo: "github" }),
     keepalive: true,
-  }).catch(() => {});
+  }).catch(() => { });
 }
 
 export async function submitDemoIntent(payload) {
@@ -35,10 +71,38 @@ export async function submitDemoIntent(payload) {
   return data;
 }
 
-export async function fetchCoreStatus() {
-  const res = await fetch(apiUrl("/api/valuejs/status"));
-  if (!res.ok) throw new Error(`status ${res.status}`);
-  return res.json();
+export async function fetchCoreStatus({ retries = 3 } = {}) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      const res = await fetch(apiUrl("/api/valuejs/status"), {
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (isFcGatewayPayload(data)) {
+          const err = new Error(gatewayErrorMessage(data, res.status));
+          err.gateway = true;
+          err.transient = isTransientGatewayError(data);
+          throw err;
+        }
+        throw new Error(data.error || `status ${res.status}`);
+      }
+      if (data.ok === false) {
+        throw new Error(data.error || "status unavailable");
+      }
+      return data;
+    } catch (e) {
+      lastErr = e instanceof Error ? e : new Error(String(e));
+      const transient = lastErr.transient !== false;
+      if (attempt < retries - 1 && transient) {
+        await sleep(350 * (attempt + 1));
+        continue;
+      }
+      throw lastErr;
+    }
+  }
+  throw lastErr || new Error("status unavailable");
 }
 
 const PACK_TIMEOUT_MS = 180000;
@@ -55,17 +119,33 @@ export async function packSource(payload) {
       signal: ctrl.signal,
     });
   } catch (e) {
-    if (e && (e.name === "AbortError" || ctrl.signal.aborted)) {
-      throw new Error("打包超时。请确认阿里云上的 ValueJsServer 仍在响应");
-    }
-    throw e;
+    const err =
+      e && (e.name === "AbortError" || ctrl.signal.aborted)
+        ? new Error("打包超时。请确认阿里云上的 ValueJsServer 仍在响应")
+        : e instanceof Error
+          ? e
+          : new Error(String(e));
+    err.serviceDown = true;
+    throw err;
   } finally {
     clearTimeout(timer);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false) {
-    const err = new Error(data.error || `打包失败 (${res.status})`);
-    err.code = data.code || "";
+    const gateway = isFcGatewayPayload(data);
+    const err = new Error(
+      gateway
+        ? gatewayErrorMessage(data, res.status)
+        : data.error || `打包失败 (${res.status})`,
+    );
+    err.code = data.code || (gateway ? data.Code : "") || "";
+    err.status = res.status;
+    const fromApp =
+      data.success === false ||
+      typeof data.error === "string" ||
+      Boolean(err.code && !gateway);
+    err.serviceDown =
+      gateway || !fromApp || res.status >= 502 || isTransientGatewayError(data);
     throw err;
   }
   return data.result;
