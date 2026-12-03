@@ -6,6 +6,8 @@
 
 [打开 ValueJS 在线 Demo](https://ful-bee.github.io/Value-JS/)
 
+发布到 GitHub Pages 时，`npm run build`（`scripts/build.mjs`）会在构建前探测保护服务，将结果写入 `VITE_VALUEJS_PACK_SERVICE_OK`；浏览器端**不会**请求 `/api/valuejs/status`。
+
 ## 功能说明
 
 - **JavaScript 源码保护**：保护计算逻辑，并尽力保护源码中的字符串内容。

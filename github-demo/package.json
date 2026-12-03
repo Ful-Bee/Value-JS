@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/build.mjs",
+    "build:skip-probe": "SKIP_PACK_SERVICE_PROBE=1 node scripts/build.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

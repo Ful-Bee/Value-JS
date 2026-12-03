@@ -4,7 +4,7 @@ import {
   apiOrigin,
   buildFixedPackPayload,
   downloadTextFile,
-  fetchCoreStatus,
+  packServiceEnabled,
   recordDemoVisit,
   submitDemoIntent,
   formatBytes,
@@ -27,9 +27,10 @@ const sourceName = ref("");
 const sourceContent = ref("");
 const dragOver = ref(false);
 const fileInput = ref(null);
-const coreStatus = ref(null);
-const statusProbeFailed = ref(false);
 const packServiceDown = ref(false);
+const serviceReady = computed(
+  () => Boolean(origin.value) && packServiceEnabled() && !packServiceDown.value,
+);
 const packing = ref(false);
 const packError = ref("");
 const packProgress = ref(0);
@@ -128,6 +129,11 @@ const SOURCE_MAX_BYTES = 2 * 1024 * 1024;
 
 async function runPack() {
   if (packing.value || !sourceContent.value) return;
+  if (!packServiceEnabled()) {
+    step.value = "pack";
+    packError.value = t.value.serviceUnavailable;
+    return;
+  }
   if (sourceBytes.value > SOURCE_MAX_BYTES) {
     step.value = "pack";
     packError.value = t.value.sourceTooLarge;
@@ -248,20 +254,8 @@ async function submitIntent() {
   }
 }
 
-onMounted(async () => {
+onMounted(() => {
   recordDemoVisit();
-  if (!origin.value) {
-    coreStatus.value = { ok: false };
-    return;
-  }
-  try {
-    coreStatus.value = await fetchCoreStatus();
-    statusProbeFailed.value = false;
-  } catch {
-    // 探活失败不阻塞：visit/pack 仍会直连 FC，避免网关偶发误报「服务不可用」
-    coreStatus.value = { ok: true, probeFailed: true };
-    statusProbeFailed.value = true;
-  }
 });
 
 onUnmounted(() => clearInterval(progressTimer));
@@ -293,14 +287,11 @@ onUnmounted(() => clearInterval(progressTimer));
             EN
           </button>
         </div>
-        <div
-          class="pill"
-          :class="{ bad: packServiceDown, warn: statusProbeFailed && !packServiceDown }"
-        >
+        <div class="pill" :class="{ bad: !serviceReady }">
           <template v-if="!origin">{{ t.unconfigured }}</template>
-          <template v-else-if="packServiceDown">{{ t.serviceUnavailable }}</template>
-          <template v-else-if="!coreStatus">{{ t.connecting }}</template>
-          <template v-else-if="statusProbeFailed">{{ t.serviceUnstable }}</template>
+          <template v-else-if="!packServiceEnabled() || packServiceDown">{{
+            t.serviceUnavailable
+          }}</template>
           <template v-else>{{ t.ready }}</template>
         </div>
       </div>
@@ -447,7 +438,7 @@ onUnmounted(() => clearInterval(progressTimer));
               <button
                 class="btn primary"
                 type="button"
-                :disabled="!sourceContent || !origin"
+                :disabled="!sourceContent || !origin || !packServiceEnabled()"
                 @click="beginPack"
               >
                 {{ t.start }}
@@ -688,10 +679,6 @@ h2 {
 .pill.bad {
   background: rgba(201, 52, 0, 0.12);
   color: var(--fv-danger);
-}
-.pill.warn {
-  background: rgba(180, 130, 0, 0.14);
-  color: #9a6b00;
 }
 .preview {
   padding: 14px 16px;

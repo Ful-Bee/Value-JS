@@ -11,10 +11,6 @@ function apiUrl(path) {
   return `${origin}${path}`;
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /** 阿里云 FC / API 网关偶发 JSON（如 ExternalRedirectForbidden），与 ValueJsServer 业务 JSON 区分 */
 function isFcGatewayPayload(data) {
   return Boolean(
@@ -71,38 +67,9 @@ export async function submitDemoIntent(payload) {
   return data;
 }
 
-export async function fetchCoreStatus({ retries = 3 } = {}) {
-  let lastErr = null;
-  for (let attempt = 0; attempt < retries; attempt++) {
-    try {
-      const res = await fetch(apiUrl("/api/valuejs/status"), {
-        cache: "no-store",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (isFcGatewayPayload(data)) {
-          const err = new Error(gatewayErrorMessage(data, res.status));
-          err.gateway = true;
-          err.transient = isTransientGatewayError(data);
-          throw err;
-        }
-        throw new Error(data.error || `status ${res.status}`);
-      }
-      if (data.ok === false) {
-        throw new Error(data.error || "status unavailable");
-      }
-      return data;
-    } catch (e) {
-      lastErr = e instanceof Error ? e : new Error(String(e));
-      const transient = lastErr.transient !== false;
-      if (attempt < retries - 1 && transient) {
-        await sleep(350 * (attempt + 1));
-        continue;
-      }
-      throw lastErr;
-    }
-  }
-  throw lastErr || new Error("status unavailable");
+/** 由 scripts/build.mjs 在发布构建时写入，浏览器侧不再请求 /status */
+export function packServiceEnabled() {
+  return String(import.meta.env.VITE_VALUEJS_PACK_SERVICE_OK ?? "true") === "true";
 }
 
 const PACK_TIMEOUT_MS = 180000;
