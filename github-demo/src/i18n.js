@@ -10,11 +10,14 @@ export const COPY = {
     previewTitle: "预告：这是一个强大的 JS 源码保护工具，不仅保护计算逻辑，也会尽力保护源码的每一个字符串，避免暴露。测试期间，欢迎在使用限制范围内体验，也可以交给 AI 尽力破解保护后的代码进行验证，并提供宝贵建议。希望通过你们的支持，一起打造更好、更安全的 JS 保护工具。",
     previewBody: "",
     securityTitle: "安全声明",
-    securityBody: "保护目标是避免 AI 和专业人士的逆向分析、源码抄袭，极大提高逆向分析的成本。请自行验证，如有泄漏，自行承担。",
+    securityBody:
+      "此产品的首要保护目标是避免源码被 AI 破解和专业人士的逆向分析、源码抄袭，能极大提高逆向分析的成本。请自行验证保护效果，如有原文泄漏，自行承担。",
     compatTitle: "兼容环境",
-    compatBody: "产物使用标准 WebAssembly，现代主流浏览器（2017 年后）均已支持。Node 请使用 18 及以上，并以真实的 .js 文件运行。无需额外改造，您只需直接替换保护后的代码，直接运行。",
+    compatBody:
+      "产物是纯离线代码，无需远程授权，使用标准 WebAssembly，现代主流浏览器（2017 年后）均已支持。Node 请使用 18 及以上，并以真实的 .js 文件运行。无需额外改造，只需直接替换保护后的代码，直接运行。",
     protocolTitle: "安全协议",
-    protocolBody: "本次 demo 中选择的文件会发送到保护服务，只用于生成这一次的结果。但请不要上传密钥、口令、客户数据，或还不能离开你电脑的正式源码。",
+    protocolBody:
+      "本次 demo 中选择的文件会发送到保护服务，远程是安全的阿里云服务器，不会留存您的任何源码，在未来会推出本地的离线加密。",
     sourceTooLarge: "单次源码不能超过 2MB。",
     dailyLimit: "每个 IP 每天只能保护 5 次，请明天再试。",
     futureTitle: "接下来会有",
@@ -95,11 +98,14 @@ export const COPY = {
     previewTitle: "Preview: this is a powerful JavaScript source protection tool. It protects not only the computation logic but also works to protect every source string from exposure. During testing, feel free to try it within the usage limits, ask AI to do its best to crack the protected code for validation, and share your valuable suggestions. With your support, we hope to build a better and safer JavaScript protection tool together.",
     previewBody: "",
     securityTitle: "Disclaimer",
-    securityBody: "The goal is to deter reverse engineering by AI and professionals, deter source-code copying, and greatly raise the cost of reverse analysis. Please verify it yourself. If anything is exposed, you bear the responsibility.",
+    securityBody:
+      "The primary goal is to keep source code from being cracked by AI, reverse-engineered or copied by professionals, and to greatly raise the cost of reverse analysis. Please verify the protection yourself. If original source leaks, you bear the responsibility.",
     compatTitle: "Runtime",
-    compatBody: "The result uses standard WebAssembly, supported by modern mainstream browsers released after 2017. For Node, use version 18 or newer and run a real .js file. No extra changes are needed: replace the original file with the protected code and run it directly.",
+    compatBody:
+      "The output is fully offline code with no remote license check. It uses standard WebAssembly and runs on mainstream browsers from 2017 onward. For Node, use 18+ and run a real .js file. No extra changes: replace with the protected file and run.",
     protocolTitle: "Security terms",
-    protocolBody: "In this demo, the file you choose is sent to the protection service and used only to build this result. However, do not upload keys, passwords, customer data, or production source that must stay on your machine.",
+    protocolBody:
+      "In this demo, the file you choose is sent to the protection service on secure Alibaba Cloud servers. We do not retain your source. A local offline encryption offering is planned for the future.",
     sourceTooLarge: "One source file cannot exceed 2MB.",
     dailyLimit: "This IP has used its 5 protections for today. Please try again tomorrow.",
     futureTitle: "Coming next",

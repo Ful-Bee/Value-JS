@@ -15,11 +15,11 @@ function sleep(ms) {
 function isFcGatewayPayload(data) {
   return Boolean(
     data &&
-      typeof data === "object" &&
-      typeof data.Code === "string" &&
-      typeof data.RequestId === "string" &&
-      data.success === undefined &&
-      data.ok === undefined,
+    typeof data === "object" &&
+    typeof data.Code === "string" &&
+    typeof data.RequestId === "string" &&
+    data.success === undefined &&
+    data.ok === undefined,
   );
 }
 
