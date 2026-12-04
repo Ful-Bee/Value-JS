@@ -106,8 +106,10 @@ function onPick(e) {
 }
 
 async function loadSample() {
-  const res = await fetch(`${import.meta.env.BASE_URL}sample-fixture.js`);
-  sourceName.value = "sample-fixture.js";
+  const res = await fetch(
+    `${import.meta.env.BASE_URL}sample-workbook-fixture.js`,
+  );
+  sourceName.value = "sample-workbook-fixture.js";
   sourceContent.value = await res.text();
   result.value = null;
   packError.value = "";

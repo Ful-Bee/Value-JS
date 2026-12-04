@@ -34,7 +34,8 @@ export const COPY = {
     stepDone: "完成",
     stepDoneDesc: "下载结果",
     chooseTitle: "选择源码",
-    chooseLead: "拖入一个 JS 文件，或加载示例。",
+    chooseLead:
+      "拖入一个 JS 文件，或加载示例（类 + 循环 + 敏感字面量，对齐 ValueJS 红队自检样本）。",
     dropEmpty: "把文件拖到这里",
     dropHint: "或点击下方按钮选择",
     pick: "选择文件",
@@ -123,7 +124,8 @@ export const COPY = {
     stepDone: "Done",
     stepDoneDesc: "Download",
     chooseTitle: "Choose source",
-    chooseLead: "Drop a JS file here, or load the sample.",
+    chooseLead:
+      "Drop a JS file, or load the sample (class, loop, protected literals — same family as Core red-team).",
     dropEmpty: "Drop a file here",
     dropHint: "or choose one below",
     pick: "Choose file",
